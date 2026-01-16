@@ -51,8 +51,14 @@ done
 
 rm -rf $prepare_issue
 
+if [ "{{.PromptTargetDevice}}" = "true" ]; then
+# Resolve target device path by prompting user to select among available devices
+source select-installation-disk.sh
+TARGET_DEVICE="$SELECTED_PATH"
+elif
 # Resolve target device path (handles symlinks like /dev/disk/by-path/*)
 TARGET_DEVICE="{{.TargetDevice}}"
+endif
 
 # Wait for udev to settle and ensure all disk symlinks are created
 udevadm settle --timeout=60

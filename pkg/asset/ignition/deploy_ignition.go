@@ -82,7 +82,7 @@ func (i *DeployIgnition) Generate(_ context.Context, dependencies asset.Parents)
 
 	// Create template data
 	templateData := templates.GetDeployIgnitionTemplateData(
-		deployConfig.TargetDevice, deployConfig.PostScript, deployConfig.SparseClone, deployConfig.DryRun)
+		deployConfig.TargetDevice, deployConfig.PostScript, deployConfig.SparseClone, deployConfig.DryRun, deployConfig.PromptTargetDevice)
 
 	// Add deploy services
 	if err := bootstrap.AddSystemdUnits(&i.Config, "services/deploy", templateData, deployServices); err != nil {

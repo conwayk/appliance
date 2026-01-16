@@ -113,7 +113,7 @@ func GetBootstrapIgnitionTemplateData(isLiveISO, enableInteractiveFlow bool, ocp
 		InstallIgnitionConfig        string
 		RendezvousHostEnvPlaceholder string
 
-		ReleaseImages, ReleaseImage, OsImages                             string
+		ReleaseImages, ReleaseImage, OsImages           string
 		RegistryDomain, RegistryFilePath, RegistryImage string
 
 		Partition0, Partition1, Partition2, Partition3 Partition
@@ -173,11 +173,11 @@ func GetInstallIgnitionTemplateData(isLiveISO bool, corePassHash string) interfa
 	}
 }
 
-func GetDeployIgnitionTemplateData(targetDevice, postScript string, sparseClone, dryRun bool) interface{} {
+func GetDeployIgnitionTemplateData(targetDevice, postScript string, sparseClone, dryRun, promptTargetDevice bool) interface{} {
 	return struct {
 		ApplianceFileName, ApplianceImageName, ApplianceImageTar string
 		TargetDevice, PostScript                                 string
-		SparseClone, DryRun                                      bool
+		SparseClone, DryRun, PromptTargetDevice                  bool
 	}{
 		ApplianceFileName:  consts.ApplianceFileName,
 		ApplianceImageName: consts.ApplianceImageName,
@@ -186,6 +186,7 @@ func GetDeployIgnitionTemplateData(targetDevice, postScript string, sparseClone,
 		PostScript:         postScript,
 		SparseClone:        sparseClone,
 		DryRun:             dryRun,
+		PromptTargetDevice: promptTargetDevice,
 	}
 }
 

@@ -1,0 +1,170 @@
+#!/bin/bash
+
+# Gather whole disk info as key="value" pairs (no jq needed)
+# -d: whole disks only
+# -n: no header
+# -P: KEY="VALUE" format (safe for spaces)
+LSBLK_FIELDS="NAME,MODEL,SIZE,TRAN"
+mapfile -t DEVICES < <(lsblk -dn -P -o "$LSBLK_FIELDS")
+
+if [[ ${#DEVICES[@]} -eq 0 ]]; then
+  echo "No disk devices found."
+  exit 1
+fi
+
+# Normalize transport labels for display
+normalize_transport() {
+  local t="${1,,}"
+  case "$t" in
+    usb)        echo "USB" ;;
+    nvme)       echo "NVMe" ;;
+    ata|sata)   echo "SATA" ;;      # lsblk may report 'ata'
+    scsi|sas)   echo "SCSI/SAS" ;;
+    virtio)     echo "Virtio" ;;
+    mmc)        echo "MMC" ;;
+    ""|"unknown") echo "Unknown" ;;
+    *)          echo "$1" ;;
+  esac
+}
+
+# Hardware path (prefer udev ID_PATH, fallback to sysfs)
+get_hwpath() {
+  local name="$1"
+  local path="/dev/$name"
+  local hw=""
+  if command -v udevadm >/dev/null 2>&1; then
+    hw=$(udevadm info --query=property --name="$path" 2>/dev/null | awk -F= '/^ID_PATH=/{print $2}')
+  fi
+  if [[ -z "$hw" && -e "/sys/block/$name/device" ]]; then
+    hw=$(readlink -f "/sys/block/$name/device" || true)
+  fi
+  printf '%s' "${hw:-unknown}"
+}
+
+# Build raw rows and metadata for mapping the selection
+RAW=()    # Pretty rows for 'column -t': "DEVICE PATH|MODEL|SIZE|TRANSPORT|HW PATH"
+META=()   # name|model|size|transport|hwpath
+
+for line in "${DEVICES[@]}"; do
+  # Populate NAME MODEL SIZE TRAN safely from key="value" pairs
+  NAME=""; MODEL=""; SIZE=""; TRAN=""
+  eval "$line"
+
+  MODEL=${MODEL:-"Unknown model"}
+  SIZE=${SIZE:-"Unknown size"}
+  TRAN=$(normalize_transport "${TRAN:-Unknown}")
+  HWPATH=$(get_hwpath "$NAME")
+
+  RAW+=( "/dev/${NAME}|${MODEL}|${SIZE}|${TRAN}|${HWPATH}" )
+  META+=( "${NAME}|${MODEL}|${SIZE}|${TRAN}|${HWPATH}" )
+done
+
+# Prepare aligned options (shown only inside the select menu; no pre-print)
+mapfile -t OPTIONS < <(printf '%s\n' "${RAW[@]}" | column -t -s '|' )
+
+# Function: print the full table with headers and explicit indexes (1..N)
+print_table_with_indexes() {
+  local hdr="INDEX|DEVICE PATH|MODEL|SIZE|TRANSPORT|HW PATH"
+  echo "$hdr"
+  for i in "${!RAW[@]}"; do
+    printf '%s|%s\n' "$((i+1))" "${RAW[$i]}"
+  done | column -t -s '|' | sed '1 s/.*/\n&\n/'
+}
+
+# Helper: show summary for a given index (0-based)
+show_summary() {
+  local idx="$1"
+  IFS='|' read -r SELECTED_NAME SELECTED_MODEL SELECTED_SIZE SELECTED_TRANSPORT SELECTED_HWPATH <<< "${META[$idx]}"
+  SELECTED_PATH="/dev/${SELECTED_NAME}"
+  echo
+  echo "Selected drive details:"
+  echo "  Device path:     $SELECTED_PATH"
+  echo "  Device name:     $SELECTED_NAME"
+  echo "  Model:           $SELECTED_MODEL"
+  echo "  Capacity:        $SELECTED_SIZE"
+  echo "  Transport/bus:   $SELECTED_TRANSPORT"
+  echo "  Hardware path:   $SELECTED_HWPATH"
+}
+
+# Helper: resolve index from user input (menu number or device name)
+resolve_index() {
+  local input="$1"
+  local idx=-1
+
+  if [[ "$input" =~ ^[0-9]+$ ]]; then
+    if (( input >= 1 && input <= ${#OPTIONS[@]} )); then
+      idx=$(( input - 1 ))
+    fi
+  else
+    for i in "${!META[@]}"; do
+      IFS='|' read -r n _ <<< "${META[$i]}"
+      if [[ "$n" == "$input" ]]; then
+        idx="$i"
+        break
+      fi
+    done
+  fi
+
+  echo "$idx"
+}
+
+# Interactive selection loop
+selected_idx=-1
+while true; do
+  PS3=$'\nSelect a drive by number: '
+  select choice in "${OPTIONS[@]}"; do
+    if [[ -n "$choice" ]]; then
+      selected_idx=$(( REPLY - 1 ))
+      show_summary "$selected_idx"
+
+      # Yes/No confirmation
+      read -r -p "Is this the correct drive? [y/N]: " yn
+      yn=${yn:-N}
+      if [[ "${yn,,}" == "y" ]]; then
+        break 2
+      else
+        echo
+        echo "Available drives:"
+        print_table_with_indexes     # Reprint list with headers and indexes
+        echo
+        echo "Which drive should be picked?"
+        echo "  - Enter the INDEX number (e.g., 2)"
+        echo "  - Or enter the device name (e.g., sda or nvme0n1)"
+        read -r -p "Your choice: " pick
+        resolved=$(resolve_index "$pick")
+        if [[ "$resolved" -ge 0 ]]; then
+          selected_idx="$resolved"
+          show_summary "$selected_idx"
+          read -r -p "Confirm this drive? [y/N]: " yn2
+          yn2=${yn2:-N}
+          if [[ "${yn2,,}" == "y" ]]; then
+            break 2
+          else
+            echo "Not confirmed. Returning to selection menu..."
+            break
+          fi
+        else
+          echo "Invalid input. Returning to selection menu..."
+          break
+        fi
+      fi
+    else
+      echo "Invalid selection. Try again."
+    fi
+  done
+done
+
+# Export variables based on final selected_idx
+IFS='|' read -r SELECTED_NAME SELECTED_MODEL SELECTED_SIZE SELECTED_TRANSPORT SELECTED_HWPATH <<< "${META[$selected_idx]}"
+SELECTED_PATH="/dev/${SELECTED_NAME}"
+
+echo
+echo "Confirmed: $SELECTED_PATH"
+
+# Variables available after confirmation:
+#   SELECTED_NAME       (e.g., sda)
+#   SELECTED_PATH       (e.g., /dev/sda)
+#   SELECTED_MODEL
+#   SELECTED_SIZE
+#   SELECTED_TRANSPORT  (USB / NVMe / SATA / SCSI/SAS / Virtio / MMC / Unknown)
+#   SELECTED_HWPATH     (udev ID_PATH or sysfs path)

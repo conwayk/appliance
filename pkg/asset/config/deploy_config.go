@@ -7,10 +7,11 @@ import (
 )
 
 type DeployConfig struct {
-	TargetDevice string
-	PostScript   string
-	SparseClone  bool
-	DryRun       bool
+	TargetDevice       string
+	PostScript         string
+	SparseClone        bool
+	DryRun             bool
+	PromptTargetDevice bool
 }
 
 var _ asset.Asset = (*DeployConfig)(nil)

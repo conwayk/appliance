@@ -60,9 +60,10 @@ func getBuildISOCmd() *cobra.Command {
 	}
 
 	deployConfig = &config.DeployConfig{}
-	cmd.Flags().StringVar(&deployConfig.TargetDevice, "target-device", "/dev/sda", "Target device name to clone the appliance into")
+	cmd.Flags().StringVar(&deployConfig.TargetDevice, "target-device", "/dev/sda", "Target device name to clone the appliance into, ignored if prompt-target-device is set")
 	cmd.Flags().StringVar(&deployConfig.PostScript, "post-script", "", "Script file to invoke on completion (should be under assets directory)")
 	cmd.Flags().BoolVar(&deployConfig.SparseClone, "sparse-clone", false, "Use sparse cloning - requires an empty (zeroed) device")
+	cmd.Flags().BoolVar(&deployConfig.PromptTargetDevice, "prompt-target-device", false, "Prompts user to choose the target device interactively from available drives")
 	cmd.Flags().BoolVar(&deployConfig.DryRun, "dry-run", false, "Skip appliance cloning (useful for getting the target device name)")
 
 	return cmd
