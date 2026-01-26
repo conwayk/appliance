@@ -58,7 +58,7 @@ TARGET_DEVICE="$SELECTED_PATH"
 elif
 # Resolve target device path (handles symlinks like /dev/disk/by-path/*)
 TARGET_DEVICE="{{.TargetDevice}}"
-endif
+fi
 
 # Wait for udev to settle and ensure all disk symlinks are created
 udevadm settle --timeout=60
