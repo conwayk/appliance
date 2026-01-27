@@ -22,6 +22,7 @@ var (
 
 	deployScripts = []string{
 		"deploy.sh",
+		"select-installation-dish.sh",
 	}
 )
 

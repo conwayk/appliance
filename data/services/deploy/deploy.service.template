@@ -7,6 +7,13 @@ After=network-online.target
 ExecStart={{ if not .DryRun }}/usr/local/bin/deploy.sh{{ end }}
 Type=oneshot
 RemainAfterExit=no
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
 
 [Install]
 WantedBy=multi-user.target
